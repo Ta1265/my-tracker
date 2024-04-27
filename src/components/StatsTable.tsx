@@ -1,7 +1,7 @@
 /* eslint-disable react/jsx-key */
 import React, { useEffect } from 'react';
 import { useState } from 'react';
-import { useTable, useSortBy } from 'react-table';
+import { useTable, useSortBy, Column } from 'react-table';
 import { useRouter } from 'next/router';
 
 type DataType = {
@@ -15,13 +15,16 @@ interface TableProps {
 
 const StatsTable: React.FC<TableProps> = ({ columns, data }) => {
   const router = useRouter();
+
   const { getTableProps, getTableBodyProps, headerGroups, rows, prepareRow } =
     useTable({ columns, data }, useSortBy);
 
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setLoaded(true);
+    setTimeout(() => {
+      setLoaded(true);
+    }, 500);
   }, []);
 
   return (
@@ -45,7 +48,7 @@ const StatsTable: React.FC<TableProps> = ({ columns, data }) => {
           borderTop: '0px',
           position: 'sticky',
           top: 0,
-          zIndex: 100,
+          zIndex: 51,
         }}
       >
         {headerGroups.map((headerGroup) => (
@@ -65,7 +68,7 @@ const StatsTable: React.FC<TableProps> = ({ columns, data }) => {
                     style={{
                       borderTop: '0px',
                       border: 'none',
-                      zIndex: 100,
+                      zIndex: 51,
                     }}
                   >
                     {/* <div className="relative text-center">
@@ -85,7 +88,7 @@ const StatsTable: React.FC<TableProps> = ({ columns, data }) => {
                   style={{
                     borderTop: '0px',
                     border: 'none',
-                    zIndex: 100,
+                    zIndex: 51,
                   }}
                 >
                   {column.render('Header')}
@@ -124,8 +127,8 @@ const StatsTable: React.FC<TableProps> = ({ columns, data }) => {
                 className={`
                   ease-in-out-out
                   transform transform
-                  border-b-[0.75px]
-                  border-gray-800
+                  border-b-[.25px]
+                  border-gray-500
                   transition-transform
                   duration-500
                   ${loaded ? 'translate-y-0' : '-translate-y-5'}
@@ -157,7 +160,7 @@ const StatsTable: React.FC<TableProps> = ({ columns, data }) => {
                       ...(cellIndex === 0 && {
                         position: 'sticky',
                         left: 0,
-                        zIndex: 150,
+                        zIndex: 53,
                         background: 'inherit',
                       }),
                     }}
