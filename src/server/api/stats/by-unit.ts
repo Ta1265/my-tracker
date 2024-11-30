@@ -18,17 +18,14 @@ const formatStats = (stats: any[]) =>
     breakEvenPrice: formatUSD(stat.breakEvenPrice),
   }));
 
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse<any>,
-) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse<any>) {
   const session = await getServerAuthSession({ req, res });
   if (!session?.user?.id) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
   const userId = session.user.id;
-  const unit = req.query.unit as string
+  const unit = req.query.unit;
 
   await getExchangeRates();
   const unitSummary = await dbService.getCoinSummaries(userId, unit);
