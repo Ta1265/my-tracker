@@ -121,7 +121,8 @@ export const LineChart: React.FC<Props> = ({
   let tfSettings = timeFrameSettingsMap['all'];
 
   const downSample = 7;
-  const { prices, dates } = React.useMemo(() => {
+  const { prices, dates, rowIndices } = React.useMemo(() => {
+    const rowIndices: number[] = [];
     const prices: number[] = [];
     const dates: number[] = [];
 
@@ -129,18 +130,18 @@ export const LineChart: React.FC<Props> = ({
       if (idx === lowestPointIndex || idx === highestPointIndex || idx % downSample === 0) {
         prices.push(row.valueOfHoldings);
         dates.push(row.date);
+        rowIndices.push(idx);
       }
     });
-    return { prices, dates };
+    return { prices, dates, rowIndices };
   }, [netRows, lowestPointIndex, highestPointIndex, downSample]);
 
   const titleText = React.useMemo(() => {
-    if (hoverIndex && netRows?.[hoverIndex]?.date) {
+    if (hoverIndex !== null && netRows?.[hoverIndex]?.date) {
       return moment(netRows[hoverIndex].date).format('MMM D, YYYY h:mm a');
     }
     return moment().format('MMM D, YYYY h:mm a');
-
-  }, [hoverIndex, , netRows]);
+  }, [hoverIndex, netRows]);
 
   return (
     <>
@@ -183,7 +184,7 @@ export const LineChart: React.FC<Props> = ({
               callbacks: {
                 title: (_context) => '',
                 label: (context) => {
-                  const originalIndex = context.dataIndex * 7;
+                  const originalIndex = rowIndices[context.dataIndex];
                   if (Math.abs(originalIndex - lowestPointIndex) < 10) {
                     setHoverIndex(lowestPointIndex);
                   } else if (Math.abs(originalIndex - highestPointIndex) < 10) {

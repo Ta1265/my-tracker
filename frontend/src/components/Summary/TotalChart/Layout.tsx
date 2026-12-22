@@ -19,7 +19,8 @@ const emptyData: ProfitLossChartResponseDto = {
 export const TotalChartLayout: React.FC<{}> = ({}) => {
   const { selectedTimeFrame } = useStatsTableContext();
 
-  const { portfolioSummaryIsPending, portfolioSummary } = useSummaryContext();
+  const { portfolioSummaryIsPending, portfolioSummary, timeFramePl, timeFramePlLoading } =
+    useSummaryContext();
 
   const [dataIndex, setDataIndex] = React.useState<number | null>(null);
 
@@ -35,14 +36,12 @@ export const TotalChartLayout: React.FC<{}> = ({}) => {
         valueOfHoldings: netRows[dataIndex].valueOfHoldings,
         profitLoss: netRows[dataIndex].profitLoss,
         roi: netRows[dataIndex].roi,
-        inGreen: netRows[dataIndex].profitLoss >= 0,
       };
     }
     return {
       valueOfHoldings: portfolioSummary?.valueOfHoldings || 0,
       profitLoss: portfolioSummary?.totalPLatCurrentPrice || 0,
       roi: portfolioSummary?.roi || 0,
-      inGreen: (portfolioSummary?.totalPLatCurrentPrice || 0) >= 0,
     };
   }, [netRows, dataIndex, portfolioSummary]);
 
@@ -66,8 +65,8 @@ export const TotalChartLayout: React.FC<{}> = ({}) => {
           style={{ touchAction: 'none', maxHeight: '450px' }}
         >
           <LineChart
-            netRows={netRows || []}
-            inGreen={profitLoss >= 0}
+            netRows={portfolioSummaryIsPending || timeFramePlLoading ? emptyData.netRows : netRows}
+            inGreen={timeFramePl > 0}
             hoverIndex={dataIndex}
             setHoverIndex={setDataIndex}
             lowestPointIndex={lowestPointIndex}
