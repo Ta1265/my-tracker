@@ -55,5 +55,8 @@ cdp_api_key.json
 # docker-compose override for local development
 /docker-compose.override.yml
 
+# Private notes and plans, kept on this machine only
+/docs/
+
 # Editor settings
 .vscode/

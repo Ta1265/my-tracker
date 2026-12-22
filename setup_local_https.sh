@@ -9,21 +9,24 @@ set -euo pipefail
 # Usage:
 #   chmod +x setup_local_https.sh
 #   sudo ./setup_local_https.sh
+#
+# To also open the app from other devices, put this machine's addresses in .env.https.local,
+# which git ignores. Both are optional:
+#   APP_HOST_IP=<address of the machine running the app>
+#   WIREGUARD_HUB_IP=<address clients connect through, if different>
 
 # Paths and hostnames used by the script.
 CERT_DIR="./nginx/letsencrypt/live/tubesock.xyz"
 LOCAL_HOSTNAME="www.tubesock.xyz"
 LOCAL_ALTNAME="tubesock.xyz"
 
-# The IP address of the machine actually running the app on the local network.
-APP_HOST_IP="192.0.2.10"
-
-# The WireGuard / DNS hub IP. If clients connect through this host for DNS or routing,
-# include it in the TLS SANs so the certificate remains valid.
-WIREGUARD_HUB_IP="192.0.2.11"
+# sudo drops the caller's environment, so the addresses come from a file.
+LOCAL_SETTINGS="./.env.https.local"
+if [[ -f "$LOCAL_SETTINGS" ]]; then
+  source "$LOCAL_SETTINGS"
+fi
 
 # This IP is used only locally on this Mac as a host alias for www.tubesock.xyz.
-# It is not necessarily the same as the app host IP or the WireGuard hub IP.
 HOSTS_ALIAS_IP="192.168.200.1"
 
 echo "1) Ensure running on macOS and as root"
@@ -83,11 +86,14 @@ else
 fi
 
 echo "- Generating cert files into $CERT_DIR"
-# Include both the app host IP and the WireGuard hub IP if the hub may be
-# used as a network endpoint for the same service. This helps keep the cert
-# valid when clients connect through either route.
-mkcert -cert-file "$CERT_DIR/fullchain.pem" -key-file "$CERT_DIR/privkey.pem" \
-  "$LOCAL_HOSTNAME" "$LOCAL_ALTNAME" "$APP_HOST_IP" "$WIREGUARD_HUB_IP"
+# The certificate is only valid for the names and addresses listed in it.
+CERT_HOSTS=("$LOCAL_HOSTNAME" "$LOCAL_ALTNAME")
+for address in "${APP_HOST_IP:-}" "${WIREGUARD_HUB_IP:-}"; do
+  if [[ -n "$address" ]]; then
+    CERT_HOSTS+=("$address")
+  fi
+done
+mkcert -cert-file "$CERT_DIR/fullchain.pem" -key-file "$CERT_DIR/privkey.pem" "${CERT_HOSTS[@]}"
 
 echo "- Copying fullchain.pem to chain.pem (nginx expects chain.pem path)"
 cp "$CERT_DIR/fullchain.pem" "$CERT_DIR/chain.pem"
