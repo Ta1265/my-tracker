@@ -1,0 +1,73 @@
+# Runs on the home Forgejo server only. GitHub reads .github/workflows instead.
+# Pushing to main there builds the images, then proposes the new version in the gitOps repo.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+env:
+  FORGEJO_URL: ${{ forgejo.server_url }}
+  GITOPS: ${{ forgejo.repository_owner }}/gitOps
+
+jobs:
+  images:
+    runs-on: docker
+    defaults:
+      run:
+        shell: sh
+    steps:
+      - name: Get the code
+        env:
+          TOKEN: ${{ forgejo.token }}
+        run: |
+          FORGEJO=$(echo "$FORGEJO_URL" | cut -d/ -f3)
+          apk add --no-cache -q git curl
+          git init -q .
+          git remote add origin "https://token:$TOKEN@$FORGEJO/${{ forgejo.repository }}.git"
+          git fetch -q --depth 1 origin "${{ forgejo.sha }}"
+          git checkout -q FETCH_HEAD
+
+      - name: Build and store the images
+        env:
+          CI_TOKEN: ${{ secrets.CI_TOKEN }}
+        run: |
+          FORGEJO=$(echo "$FORGEJO_URL" | cut -d/ -f3)
+          tag=$(echo "${{ forgejo.sha }}" | cut -c1-7)
+          echo "$CI_TOKEN" | docker login "$FORGEJO" --username ci --password-stdin
+          build() {
+            image="$FORGEJO/ci/portfolio-$1:$tag"
+            docker build --platform linux/amd64 --target "$3" --file "$2/Dockerfile" --tag "$image" .
+            docker push -q "$image"
+          }
+          build frontend frontend prod
+          build backend backend prod
+          build migrations backend migrations
+          docker image prune --all --force --filter until=168h
+
+      - name: Propose the new version
+        env:
+          CI_TOKEN: ${{ secrets.CI_TOKEN }}
+        run: |
+          FORGEJO=$(echo "$FORGEJO_URL" | cut -d/ -f3)
+          tag=$(echo "${{ forgejo.sha }}" | cut -c1-7)
+          branch="portfolio-$tag"
+          git clone -q "https://ci:$CI_TOKEN@$FORGEJO/$GITOPS.git" /tmp/gitOps
+          cd /tmp/gitOps
+          git checkout -q -b "$branch"
+          sed -i "s/newTag: .*/newTag: $tag/" portfolio/kustomization.yaml
+          if git diff --quiet; then
+            echo "gitOps already runs $tag"
+            exit 0
+          fi
+          git -c user.name=ci -c user.email=ci@home.arpa commit -qam "Release portfolio $tag"
+          git push -q --force origin "$branch"
+          status=$(curl -sS --cacert "$GIT_SSL_CAINFO" -o /tmp/reply -w '%{http_code}' \
+            -H "Authorization: token $CI_TOKEN" -H 'Content-Type: application/json' \
+            -d "{\"title\":\"Release portfolio $tag\",\"head\":\"$branch\",\"base\":\"main\"}" \
+            "https://$FORGEJO/api/v1/repos/$GITOPS/pulls")
+          # 409 means a rerun found its own pull request, already updated by the push.
+          case "$status" in
+            201|409) echo "Merge it at https://$FORGEJO/$GITOPS/pulls" ;;
+            *) cat /tmp/reply; exit 1 ;;
+          esac
